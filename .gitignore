@@ -1,0 +1,15 @@
+# Secrets
+.env
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Données personnelles d'entraînement
+desktop/plans entrainement/
+desktop/.candidat.xml
+
+# Raccourci vers la conversation coach (identifiant personnel)
+*.url
