@@ -8,6 +8,9 @@ nouvelle version est validée par Xml_to_Strava.py, l'ancienne est archivée dan
 plans entrainement/historique/, puis le plan est envoyé sur intervals.icu. Il permet aussi
 de lire les séances réalisées et les métriques de santé (VFC, sommeil, FC de repos…).
 
+Mode distant : avec CONNECTEUR_URL (et CONNECTEUR_MOT_DE_PASSE), le même fichier devient un
+serveur HTTP protégé par OAuth, joignable depuis Claude web et mobile (voir serveur/README.md).
+
 Test manuel hors Claude Desktop :
     .venv\\Scripts\\python.exe -c "import connecteur_intervals as c; print(c.activites(7))"
 """
@@ -46,6 +49,36 @@ _ecriture = threading.Lock()
 LECTURE = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 ECRITURE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=True)
 
+# Mode distant (serveur HTTP joignable par Claude web, Desktop et mobile) : activé quand
+# CONNECTEUR_URL est défini, avec authentification OAuth par mot de passe.
+URL_PUBLIQUE = os.environ.get("CONNECTEUR_URL", "").strip().rstrip("/")
+
+
+def _options_auth() -> dict:
+    if not URL_PUBLIQUE:
+        return {}
+    from mcp.server.auth.provider import ProviderTokenVerifier
+    from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
+
+    from oauth_mot_de_passe import REDIRECTIONS_PAR_DEFAUT, FournisseurMotDePasse
+
+    mot_de_passe = os.environ.get("CONNECTEUR_MOT_DE_PASSE", "")
+    etat = Path(os.environ.get("CONNECTEUR_ETAT") or PLAN.parent / ".oauth.json")
+    fournisseur = FournisseurMotDePasse(
+        URL_PUBLIQUE, mot_de_passe, etat,
+        os.environ.get("CONNECTEUR_REDIRECTIONS") or REDIRECTIONS_PAR_DEFAUT)
+    return {
+        "auth_server_provider": fournisseur,
+        "auth": AuthSettings(
+            issuer_url=URL_PUBLIQUE,
+            resource_server_url=f"{URL_PUBLIQUE}/mcp",
+            validate_token_resource=False,  # un seul utilisateur, un seul serveur
+            client_registration_options=ClientRegistrationOptions(enabled=True),
+            revocation_options=RevocationOptions(enabled=True),
+        ),
+    }
+
+
 serveur = MCPServer(
     "plan-intervals",
     instructions=(
@@ -53,7 +86,18 @@ serveur = MCPServer(
         "référence : relis-la avec lire_plan avant de la modifier. Toute écriture est validée "
         "par Xml_to_Strava.py, archivée, puis envoyée automatiquement sur intervals.icu."
     ),
+    **_options_auth(),
 )
+
+if URL_PUBLIQUE:
+    from starlette.responses import PlainTextResponse
+
+    _fournisseur = serveur._auth_server_provider
+    serveur.custom_route("/connexion", methods=["GET", "POST"])(_fournisseur.page_connexion)
+
+    @serveur.custom_route("/sante", methods=["GET"])
+    async def _sante_http(request):  # pour la supervision : ne révèle rien
+        return PlainTextResponse("ok")
 
 
 # --------------------------------------------------------------------------
@@ -517,5 +561,28 @@ def sante(jours: int = 14) -> str:
     return _json(_sans_vides({"jours": out, "tendances": tendances or None}))
 
 
+def _lancer_http() -> None:
+    """Serveur HTTP derrière le proxy HTTPS (Caddy) : point MCP sur /mcp."""
+    from urllib.parse import urlparse
+
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    hote = urlparse(URL_PUBLIQUE).netloc
+    serveur.run(
+        transport="streamable-http",
+        host=os.environ.get("CONNECTEUR_ECOUTE", "0.0.0.0"),
+        port=int(os.environ.get("CONNECTEUR_PORT", "8000")),
+        stateless_http=True,  # aucune session à perdre lors d'un redémarrage
+        json_response=True,
+        transport_security=TransportSecuritySettings(
+            allowed_hosts=[hote, "127.0.0.1:*", "localhost:*"],
+            allowed_origins=[f"https://{hote}", "https://claude.ai", "https://claude.com"],
+        ),
+    )
+
+
 if __name__ == "__main__":
-    serveur.run(transport="stdio")
+    if URL_PUBLIQUE:
+        _lancer_http()
+    else:
+        serveur.run(transport="stdio")

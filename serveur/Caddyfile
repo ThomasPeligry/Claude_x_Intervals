@@ -1,0 +1,5 @@
+# Caddy obtient et renouvelle seul le certificat HTTPS (Let's Encrypt) pour {$DOMAINE}.
+{$DOMAINE} {
+	encode gzip
+	reverse_proxy connecteur:8000
+}

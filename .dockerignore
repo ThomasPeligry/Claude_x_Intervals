@@ -1,0 +1,6 @@
+# Seuls les scripts Python de desktop/ entrent dans l'image : rien de personnel.
+*
+!desktop/requirements.txt
+!desktop/Xml_to_Strava.py
+!desktop/connecteur_intervals.py
+!desktop/oauth_mot_de_passe.py

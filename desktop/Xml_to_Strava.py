@@ -46,7 +46,9 @@ PACE_BETWEEN_WRITES = 0.35
 BULK_SIZE = 50                # séances créées par appel groupé
 EXIT_TOO_MANY_DELETES = 3     # code de sortie du garde-fou --max-deletes
 
-DEFAULT_PLAN = Path(__file__).resolve().parent / "plans entrainement" / "plan.xml"
+# PLAN_DIR déplace le dossier du plan (le serveur distant le met sur son disque de données).
+DEFAULT_PLAN = (Path(os.environ.get("PLAN_DIR") or Path(__file__).resolve().parent / "plans entrainement")
+                / "plan.xml")
 
 # Cloudflare protège intervals.icu et rejette (erreur 1010) les User-Agent
 # applicatifs. Il faut une signature de navigateur.

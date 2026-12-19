@@ -13,3 +13,7 @@ desktop/.candidat.xml
 
 # Raccourci vers la conversation coach (identifiant personnel)
 *.url
+
+# Serveur distant : secrets et données
+serveur/.env
+serveur/donnees/

@@ -26,6 +26,8 @@ desktop/plans entrainement/plan.xml   (+ historique/)
 | `desktop/Xml_to_Strava.py` | Lecture du plan XML et synchronisation avec intervals.icu (utilisable seul en ligne de commande) |
 | `desktop/.env.example` | Modèle du fichier `.env` qui contient la clé API |
 | `desktop/requirements.txt` | Dépendances Python |
+| `desktop/oauth_mot_de_passe.py` | Connexion par mot de passe du mode distant |
+| `serveur/` | Hébergement du connecteur sur un VPS (Docker + Caddy), pour Android et le web |
 
 Le plan (`desktop/plans entrainement/`) et la clé (`desktop/.env`) restent en local et
 ne sont pas versionnés.
@@ -46,6 +48,13 @@ ne sont pas versionnés.
 Garde-fous : un plan invalide est refusé sans rien modifier, les attributs `prefix` et
 `start` du plan ne peuvent pas changer, la synchro ne touche jamais au passé et s'arrête
 si elle doit supprimer plus de 3 séances futures sans accord explicite.
+
+## Connecteur distant (Android, iPhone, web)
+
+L'appli mobile de Claude ne lance pas de serveur local : pour l'utiliser depuis le
+téléphone, le même connecteur tourne sur un VPS et se branche comme connecteur
+personnalisé. Le plan de référence vit alors sur le serveur. Voir
+[serveur/README.md](serveur/README.md).
 
 ## Installation (Windows)
 
